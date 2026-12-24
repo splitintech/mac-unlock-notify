@@ -30,11 +30,26 @@
   <a href="https://www.splitin.net/tech-stack/open-internal-tools/mac-unlock-notify">www.splitin.net/tech-stack/open-internal-tools/mac-unlock-notify</a>
 </p>
 
-<p align="center">
-  <img src="docs/banner.webp" alt="mac-unlock-notify by SplitInTech — Unlock event, webhook alert, phone notification">
-</p>
+**Get a Slack notification when your Mac unlocks.**
 
-# A security canary for your Mac, delivered as a Slack banner on your phone
+![Command help for watch, test and local status modes](docs/screenshots/overview.png)
+
+*Local help output. Displaying this screen does not send a Slack message.*
+
+[Requirements](#requirements) · [Slack setup](#slack-setup) · [Installation](#install) · [Remove it](#uninstall)
+
+## Check the Mac before connecting Slack
+
+Use this on a Mac you manage when you want to see unlock events in a private channel. An unlock event tells you that the session became available. It does not identify the person who unlocked it.
+
+| Task | Command or action | Expected result |
+| --- | --- | --- |
+| Inspect the available modes | `bin/mac-unlock-notify --help` | Prints the supported switches. |
+| Test local detection | `bin/mac-unlock-notify --status` | Reports the current lock state without a webhook. |
+| Check delivery | After configuring Slack, run `bin/mac-unlock-notify --test` | Sends one real message to the configured destination. |
+| Verify background monitoring | Install the LaunchAgent and lock and unlock once | Check the destination and the agent logs for the same event. |
+
+If local status works but messages do not arrive, check the [configuration and logs](#confirm-it-works) before changing the polling interval.
 
 Plug-and-play on any personal Mac: clone, run `./install.sh`, paste a Slack incoming webhook. A LaunchAgent watches lock state with `ioreg` and `curl`s Slack on **locked → unlocked** only.
 
@@ -180,10 +195,6 @@ Logs: `~/Library/Logs/mac-unlock-notify.log`
 This folder is product-tech an individual contributor owns end to end. SplitIn engineering: **Tech 51%. Business 50.** We invest **45% as R&D** back to the open-source tools SplitIn uses. MVP first, then merge with tests, trust-me-bro benchmarks, and live user tests. We build fast and then refine — every contributor brings an acquaintance after building the building blocks of the architecture. Every project would be allotted funds. Full mission and stack: [splitin.net/tech-stack](https://www.splitin.net/tech-stack). Hub: [open-internal-tools](https://github.com/splitintech/open-internal-tools).
 
 Own this product-tech end to end — or explore SplitIn tech careers — at **[https://www.splitin.net/careers-requests](https://www.splitin.net/careers-requests)**.
-
-<p align="center">
-  <img src="docs/banner.webp" alt="mac-unlock-notify by SplitInTech — Unlock event, webhook alert, phone notification">
-</p>
 
 ## License
 
