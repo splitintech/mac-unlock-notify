@@ -65,3 +65,16 @@ Unload the test agent and revoke the disposable webhook if it emits duplicates o
 - [bin/mac-unlock-notify](https://github.com/splitintech/mac-unlock-notify/blob/47858ad485b0b25b1c5eb70801a2c2dfa783c176/bin/mac-unlock-notify)
 - [uninstall.sh](https://github.com/splitintech/mac-unlock-notify/blob/47858ad485b0b25b1c5eb70801a2c2dfa783c176/uninstall.sh)
 - [env.example](https://github.com/splitintech/mac-unlock-notify/blob/47858ad485b0b25b1c5eb70801a2c2dfa783c176/env.example)
+
+## Implementation and qualification on 30 December
+
+| Step | Implemented and measured | Owner acceptance |
+| --- | --- | --- |
+| 1. Observe the baseline | The former watcher reported unlocked when the registry reader failed. It now identifies the current user's foreground session and reports an unavailable reading with exit 2. On macOS 27.2.1 with zsh 5.9 the restricted reader returned unknown and the real macOS registry returned unlocked. A valid unlocked session can omit the lock property. | A device owner can compare the status command with the visible login window. |
+| 2. Exercise transitions | The actual watcher loop made two loopback delivery attempts for two observed unlocks. Repeated unlocked readings, startup, restart and a gap in readable samples produced no extra attempts. A separate run observed the documented five-second debounce policy. | Lock, sleep/wake, unlock and log back in on a designated physical Mac. Record the event and receipt times. |
+| 3. Qualify delivery | A controlled HTTP receiver accepted an unlock, returned HTTP 503 on another, and simulated a lost acknowledgement. Each failed or ambiguous event logged an unconfirmed delivery once. The next distinct unlock could still succeed. The HTTP client has bounded connection and total timeouts. | A test Slack channel owner records a real notification for a physical transition. |
+| 4. Uninstall and recheck | The workflow installs the real LaunchAgent into a disposable macOS account, tests the installed command with loopback only, restarts the service, removes it, reinstalls with the retained configuration and purges it. It verifies the final service state and file permissions. | Confirm the physical lock/unlock after uninstall produces no Slack message on the designated Mac. |
+
+The installer accepts an explicitly selected loopback test receiver. The normal Slack setup still accepts the Slack incoming-webhook URL. To repeat the synthetic checks use `python3 tests/test_watcher.py`. Use `--disposable-user` only in a dedicated graphical account without an existing installation.
+
+The project ships shell and Python standard-library code and has no package-manager dependency manifest. The two GitHub Actions dependencies move to Node 24 implementations for checkout and dependency review. The optional native dependency comparison still requires GitHub Dependency Graph. The repository SBOM endpoint returned HTTP 404 during the baseline check. [GitHub dependency graph settings](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/enable-dependency-graph)

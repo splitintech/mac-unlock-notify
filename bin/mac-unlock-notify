@@ -7,6 +7,7 @@ CONFIG_DIR="${MAC_UNLOCK_CONFIG_DIR:-$HOME/.config/mac-unlock-notify}"
 ENV_FILE="$CONFIG_DIR/env"
 POLL_SECONDS="${MAC_UNLOCK_POLL_SECONDS:-1}"
 DEBOUNCE_SECONDS="${MAC_UNLOCK_DEBOUNCE_SECONDS:-5}"
+WATCHER_DIR="${${(%):-%N}:A:h}"
 
 usage() {
   cat <<'EOF'
@@ -14,7 +15,7 @@ Usage: mac-unlock-notify [--watch] [--test] [--status] [--help]
 
   --watch    Poll lock state and notify Slack on unlock (default)
   --test     Send one Slack message and exit
-  --status   Print locked or unlocked and exit (no webhook required)
+  --status   Print locked, unlocked, or unknown (exit 2 if unreadable)
   --help     Show this help
 EOF
 }
@@ -38,11 +39,8 @@ load_webhook() {
   fi
 }
 
-screen_is_locked() {
-  local xml val
-  xml="$(/usr/sbin/ioreg -n Root -d1 -a 2>/dev/null)" || return 1
-  val="$(/usr/libexec/PlistBuddy -c 'Print :IOConsoleUsers:0:CGSSessionScreenIsLocked' /dev/stdin <<< "$xml" 2>/dev/null)" || return 1
-  [[ "$val" == "true" ]]
+read_lock_state() {
+  /usr/sbin/ioreg -n Root -d 1 -a 2>/dev/null | /usr/bin/python3 "$WATCHER_DIR/read-lock-state.py"
 }
 
 computer_name() {
@@ -58,7 +56,7 @@ notify_unlock() {
   text="Mac unlocked — $(computer_name) at $(date '+%Y-%m-%d %H:%M:%S')"
   payload="$(printf '{"text":%s}' "$(json_string "$text")")"
   http_code="$(
-    /usr/bin/curl -sS -o /dev/null -w '%{http_code}' \
+    /usr/bin/curl --silent --connect-timeout 3 --max-time 8 -o /dev/null -w '%{http_code}' \
       -X POST "$SLACK_WEBHOOK" \
       -H 'Content-Type: application/json' \
       --data-binary "$payload"
@@ -74,11 +72,13 @@ notify_unlock() {
 }
 
 cmd_status() {
-  if screen_is_locked; then
-    print locked
-  else
-    print unlocked
+  local observed
+  if observed="$(read_lock_state)"; then
+    print -r -- "$observed"
+    return 0
   fi
+  print unknown
+  return 2
 }
 
 cmd_test() {
@@ -92,39 +92,34 @@ cmd_watch() {
     return 0
   fi
 
-  local locked=0 last=-1 last_notify=0 now
+  local previous=initial observed last_notify=0 now
   log "watching lock state ($LABEL)"
-  if screen_is_locked; then
-    last=1
-    log "initial state: locked"
-  else
-    last=0
-    log "initial state: unlocked (no notify)"
-  fi
-
   while true; do
-    if screen_is_locked; then
-      locked=1
-    else
-      locked=0
-    fi
-    if (( last == 1 && locked == 0 )); then
-      now="$(date +%s)"
-      if (( now - last_notify >= DEBOUNCE_SECONDS )); then
-        log "transition: locked -> unlocked"
-        notify_unlock || true
-        last_notify="$now"
+    observed="$(read_lock_state)" || observed=unknown
+    if [[ "$observed" != "$previous" ]]; then
+      if [[ "$previous" == locked && "$observed" == unlocked ]]; then
+        now="$(date +%s)"
+        if (( now - last_notify >= DEBOUNCE_SECONDS )); then
+          log "transition: locked -> unlocked"
+          last_notify="$now"
+          notify_unlock || log "delivery unconfirmed; no automatic resend for this unlock"
+        else
+          log "debounce: skipped duplicate unlock"
+        fi
+      elif [[ "$observed" == unknown ]]; then
+        log "lock state unavailable; waiting for a new baseline"
       else
-        log "debounce: skipped duplicate unlock"
+        log "lock state: $observed"
       fi
-    elif (( last == 0 && locked == 1 )); then
-      log "transition: unlocked -> locked"
     fi
-    last=$locked
+    previous="$observed"
     sleep "$POLL_SECONDS"
   done
 }
 
+if [[ "${ZSH_EVAL_CONTEXT:-}" != toplevel ]]; then
+  return 0
+fi
 mode="watch"
 if [[ $# -gt 0 ]]; then
   case "$1" in

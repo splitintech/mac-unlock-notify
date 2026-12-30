@@ -171,7 +171,20 @@ Logs: `~/Library/Logs/mac-unlock-notify.log`
 | Lid open, lock screen still up | No |
 | Password / Touch ID / Apple Watch unlock | Yes |
 | Fast double unlock within 5s | One message (debounced) |
-| Slack HTTP error | Logged; watcher keeps running |
+| Lock data missing or another user owns the foreground session | No message. The next readable observation starts a new baseline. |
+| Connection failure, timeout or HTTP error | One unconfirmed attempt is logged. The next eligible unlock can send. |
+
+The watcher requires a known locked observation followed by a known unlocked
+observation in the same console session. Startup and repeated unlocked polls are
+silent. Each attempt has a three-second connection timeout and an eight-second
+total timeout. A receiver can accept a request before a connection drops, so the
+watcher leaves unconfirmed delivery visible in the log and waits for a new event.
+
+Run `python3 tests/test_watcher.py` for counted loopback deliveries, read failures
+and restart behavior. An operator with a disposable graphical macOS account can
+run `python3 tests/test_watcher.py --disposable-user` for a real launchd install,
+restart, uninstall, retained configuration, reinstall and purge. To test against
+your own local receiver, use `./install.sh --local-receiver http://127.0.0.1:8765/unlock`.
 
 ## Security
 
@@ -188,7 +201,7 @@ Logs: `~/Library/Logs/mac-unlock-notify.log`
 | `./uninstall.sh` | Remove the agent and copied files |
 | `mac-unlock-notify --watch` | Foreground watcher (LaunchAgent uses this) |
 | `mac-unlock-notify --test` | Send one Slack message |
-| `mac-unlock-notify --status` | Print `locked` or `unlocked` |
+| `mac-unlock-notify --status` | Print `locked` or `unlocked`. An unavailable reading prints `unknown` and exits 2. |
 
 ## Careers
 
