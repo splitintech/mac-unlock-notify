@@ -9,7 +9,7 @@ jobs:
   check:
     runs-on: ${{ github.run_attempt == '1' && 'macos-15-intel' || 'macos-15' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - run: for script in install.sh uninstall.sh bin/mac-unlock-notify; do zsh -n "$script" || exit 1; done
       - run: zsh install.sh --help
       - run: zsh uninstall.sh --help
