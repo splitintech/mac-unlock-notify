@@ -7,11 +7,15 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: macos-latest
+    runs-on: ${{ github.run_attempt == '1' && 'macos-15-intel' || 'macos-15' }}
     steps:
-      - uses: actions/checkout@v4
-      - run: zsh -n install.sh uninstall.sh bin/mac-unlock-notify
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - run: for script in install.sh uninstall.sh bin/mac-unlock-notify; do zsh -n "$script" || exit 1; done
       - run: zsh install.sh --help
       - run: zsh uninstall.sh --help
       - run: plutil -lint share/com.mac-unlock-notify.plist.template
       - run: python3 scripts/check-migration.py
+      - name: Check lock samples and counted loopback deliveries
+        run: python3 tests/test_watcher.py
+      - name: Install and remove the real LaunchAgent on this disposable Mac
+        run: python3 tests/test_watcher.py --disposable-user

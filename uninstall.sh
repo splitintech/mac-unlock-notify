@@ -34,6 +34,12 @@ uid="$(id -u)"
 launchctl bootout "gui/${uid}/${LABEL}" >/dev/null 2>&1 || true
 if [[ -f "$PLIST" ]]; then
   launchctl unload "$PLIST" >/dev/null 2>&1 || true
+fi
+if launchctl print "gui/${uid}/${LABEL}" >/dev/null 2>&1; then
+  print -r -- "error: the agent is still loaded; kept its configuration and executable" >&2
+  exit 1
+fi
+if [[ -f "$PLIST" ]]; then
   rm -f "$PLIST"
 fi
 
