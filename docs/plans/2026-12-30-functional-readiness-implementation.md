@@ -41,6 +41,14 @@ Run the documented uninstall procedure on that account. Check the launch service
 
 **Acceptance.** The watcher is unloaded, another transition emits no notification, and a clean reinstall can restore the tested behavior.
 
+## Release check to repair
+
+The required macOS `check` job passed on the [planning pull request](https://github.com/splitintech/mac-unlock-notify/pull/5). The separate [dependency-review job](https://github.com/splitintech/mac-unlock-notify/actions/runs/52817637303/job/163495025658) stopped because dependency review was unavailable for the repository. The job also reported that its Node 20 actions ran under Node 24.
+
+Before the next release, the repository administrator should check dependency graph availability and configuration. If the project uses dependency review, enable its supported prerequisites, select compatible action versions and rerun it on a test pull request. If the project intentionally runs without this optional service, record that decision and describe the coverage the required macOS workflow provides.
+
+**Release evidence.** Link one completed dependency comparison or the maintainer’s documented decision and the actual required-check result. The physical unlock and Slack delivery still need their own test receipt.
+
 ## Verification
 
 - Check supported watcher flags. `zsh bin/mac-unlock-notify --help`.
